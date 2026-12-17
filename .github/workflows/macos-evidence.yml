@@ -1,0 +1,50 @@
+name: macOS evidence
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/macos-evidence.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  macos-evidence:
+    name: macOS build and test evidence
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Environment evidence
+        run: |
+          sw_vers
+          uname -a
+          swift --version
+          python3 --version
+          xcodebuild -version || true
+      - name: Build app (README make app)
+        run: make app
+      - name: Run tests (README make test)
+        run: make test
+      - name: List build products
+        if: always()
+        run: |
+          ls -lh app/dist/ || true
+          find . -maxdepth 4 \( -name '*.app' -o -name '*.dmg' \) -print || true
+      - name: Screenshot attempt
+        if: always()
+        run: |
+          mkdir -p evidence
+          screencapture -x evidence/macos-screenshot.png || echo "screencapture failed - headless runner may have no GUI session"
+          ls -lh evidence/ || true
+      - name: Upload evidence artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-evidence
+          path: |
+            evidence/
+            app/dist/
+          if-no-files-found: warn
